@@ -1,6 +1,6 @@
 # Nordic Wind Lakehouse
 
-An Azure Databricks project that turns **504 million rows** of 1-minute wind turbine telemetry into three answers: how much energy is being lost and why, which turbines are quietly underperforming, and which gearboxes are likely to fail.
+A Databricks project that turns **504 million rows** of 1-minute wind turbine telemetry into three answers: how much energy is being lost and why, which turbines are quietly underperforming, and which gearboxes are likely to fail.
 
 > **About the data.** This is a synthetic case study modelled on a Norwegian operator with 320 turbines in Norway, Sweden, Finland and Denmark. The telemetry, prices, sites and faults are all simulated. No real company is described.
 
@@ -25,7 +25,22 @@ An Azure Databricks project that turns **504 million rows** of 1-minute wind tur
 
 The size follows from the fleet: 320 turbines x 1,578,240 minutes = 505,036,800 readings, minus communication gaps, plus duplicate packets.
 
-These figures come from a full run of `scripts/run_local.py` on open-source Spark 4.0 with Parquet: 38 minutes on a 2-core, 8 GB machine. The Databricks notebooks call the same transformation code and write Delta tables.
+These figures come from a full run of `scripts/run_local.py` on open-source Spark 4.0 with Parquet: 38 minutes on a 2-core, 8 GB machine.
+
+## Databricks run
+
+The notebooks use the same transformation code and write Delta tables. They have been run on Databricks Free Edition (serverless) with a 40-turbine subset over all 36 months:
+
+| Table | Rows |
+|---|---|
+| `bronze_scada_1min` | 63,051,573 |
+| `silver_10min` | 6,287,834 |
+
+Silver took 4 minutes and gold 12 seconds. Energy, availability and revenue per site match the local run for the same 40 turbines.
+
+![Row counts in Databricks](docs/databricks-2-row-counts.png)
+
+![Site summary in Databricks](docs/databricks-1-site-summary.png)
 
 ## Pipeline
 
