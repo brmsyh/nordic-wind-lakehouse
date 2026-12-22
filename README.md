@@ -25,22 +25,26 @@ A Databricks project that turns **504 million rows** of 1-minute wind turbine te
 
 The size follows from the fleet: 320 turbines x 1,578,240 minutes = 505,036,800 readings, minus communication gaps, plus duplicate packets.
 
-These figures come from a full run of `scripts/run_local.py` on open-source Spark 4.0 with Parquet: 38 minutes on a 2-core, 8 GB machine.
+The full pipeline has been run twice with the same row counts: on Databricks, and with `scripts/run_local.py` on open-source Spark 4.0 with Parquet (38 minutes on a 2-core, 8 GB machine).
 
 ## Databricks run
 
-The notebooks use the same transformation code and write Delta tables. They have been run on Databricks Free Edition (serverless) with a 40-turbine subset over all 36 months:
+The notebooks use the same transformation code and write Delta tables. All four have been run at full scale on Databricks Free Edition with serverless compute:
 
-| Table | Rows |
-|---|---|
-| `bronze_scada_1min` | 63,051,573 |
-| `silver_10min` | 6,287,834 |
+| Notebook | Output | Time |
+|---|---|---|
+| 01 Bronze | 504,378,714 rows, 3.2 GB in Delta | 4 min |
+| 02 Silver | 50,299,611 rows | 5 min |
+| 03 Gold | Power curve, daily losses, monthly performance | 20 s |
+| 04 Gearbox | 11 of 13 failures caught, logged in MLflow | 30 s |
 
-Silver took 4 minutes and gold 12 seconds. Energy, availability and revenue per site match the local run for the same 40 turbines.
+Row counts, site totals and gearbox scores match the local run.
 
 ![Row counts in Databricks](docs/databricks-2-row-counts.png)
 
 ![Site summary in Databricks](docs/databricks-1-site-summary.png)
+
+![Gearbox result in MLflow](docs/databricks-3-gearbox-mlflow.png)
 
 ## Pipeline
 
