@@ -32,7 +32,11 @@ def ship_package(spark):
     shutil.copytree(os.path.join(src, "nordic_wind"), os.path.join(build, "pkg", "nordic_wind"),
                     ignore=shutil.ignore_patterns("__pycache__"))
     z = shutil.make_archive(os.path.join(build, "nordic_wind_pkg"), "zip", os.path.join(build, "pkg"))
-    spark.addArtifacts(z, pyfile=True)
+    try:
+        spark.addArtifacts(z, pyfile=True)
+    except Exception as e:                    # second call in the same session: already shipped
+        if "ARTIFACT_ALREADY_EXISTS" not in str(e):
+            raise
 
 
 def work_list(spark, months, turbine_ids=None, partitions=None):
