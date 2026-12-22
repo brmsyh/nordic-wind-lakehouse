@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nordic Wind Fleet: Lost Energy and Gearbox Health</title>
+<style>
+:root{color-scheme:light;--page:#e9eeee;--card:#f7f9f8;--ink:#17211f;--ink2:#53615e;--line:#d3dcda;--s1:#257de0;--s2:#f47230;--ref:#53615e}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--page:#101615;--card:#191f1e;--ink:#edf2f0;--ink2:#a0adaa;--line:#303a38;--s1:#338ced;--s2:#e76624;--ref:#a0adaa}}
+*{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,-apple-system,sans-serif}
+main{max-width:1160px;margin:0 auto;padding:36px 20px 60px}h1{font-size:30px;line-height:1.2;margin:0 0 8px;font-weight:650;text-wrap:balance}
+.lead{color:var(--ink2);max-width:74ch;margin:0 0 24px}h2{font-size:17px;margin:0 0 2px;font-weight:650}.sub{color:var(--ink2);font-size:13.5px;margin:0 0 14px}
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);border-block:1px solid var(--line);margin-bottom:24px}
+.kpis div{padding:14px 16px;border-left:1px solid var(--line)}.kpis div:first-child{border-left:0;padding-left:0}.kpis b{display:block;font-size:25px;font-weight:600;line-height:1.25}.kpis span{color:var(--ink2);font-size:13px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:18px;min-width:0}.wide{grid-column:1/-1}
+svg{display:block;width:100%;height:auto;overflow:visible}svg text{fill:var(--ink2);font:12px "Segoe UI",system-ui,sans-serif}svg text.v{fill:var(--ink);font-weight:600}
+.ctl{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:12px}select{font:inherit;font-size:14px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:5px 8px}label{font-size:13px;color:var(--ink2)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums}th,td{padding:6px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--ink2);font-weight:600}th:first-child,td:first-child{text-align:left}
+details{margin-top:12px;font-size:13.5px}summary{cursor:pointer;color:var(--ink2)}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--page);padding:6px 9px;border-radius:5px;font-size:12.5px;opacity:0;z-index:9;max-width:260px}
+.scale{display:flex;align-items:center;gap:8px;color:var(--ink2);font-size:12.5px;margin-top:10px}.scale i{width:150px;height:9px;border-radius:3px}
+footer{color:var(--ink2);font-size:13px;margin-top:24px;max-width:80ch}
+@media(max-width:800px){.grid{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}.kpis div{border-left:0;padding-left:0}h1{font-size:25px}}
+</style></head><body><main>
+<h1>Where a Nordic wind fleet loses energy, and which gearboxes are about to fail</h1>
+<p class="lead" id="lead"></p>
+<section class="kpis" id="kpis"></section>
+<section class="grid">
+<div class="card wide"><h2>Lost production by cause</h2><p class="sub">Expected minus actual energy, valued at the hourly price of each turbine's zone</p>
+<div class="ctl"><label>Year <select id="yr"></select></label><label>Measure <select id="ms"><option value="lost_meur">Million EUR</option><option value="lost_gwh">GWh</option></select></label></div><div id="c1"></div><p class="sub" id="c1n" style="margin:10px 0 0"></p></div>
+<div class="card wide"><h2>Icing loss by site and month</h2><p class="sub">Share of expected energy lost to ice, sites sorted by total icing loss</p><div class="scroll"><div id="c2" style="min-width:760px"></div></div><div class="scale" id="c2s"></div></div>
+<div class="card"><h2 id="g1h"></h2><p class="sub">Gearbox oil temperature above expected, 7-day median, °C</p><div id="c3"></div></div>
+<div class="card"><h2 id="g2h"></h2><p class="sub">Days between the first alert and the failure, 2025 test year</p><div id="c4"></div></div>
+<div class="card wide"><h2>Turbines with a lasting performance drop</h2><p class="sub" id="pn"></p><div class="scroll"><table id="t1"></table></div></div>
+<div class="card wide"><h2>Site summary</h2><p class="sub">Three years, 2023 to 2025</p><div class="scroll"><table id="t2"></table></div></div>
+<div class="card wide"><h2>Data quality handled in the silver layer</h2><p class="sub">Defects found in the 1-minute feed</p><div class="scroll"><table id="t3"></table></div></div>
+</section><footer>All telemetry, prices, sites and faults on this page are synthetic. The simulator, pipeline code and tests are in the project repository.</footer>
+</main><div id="tip" role="status"></div>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const D=JSON.parse(document.getElementById('data').textContent),$=i=>document.getElementById(i),n=(x,d=0)=>x==null?'':Number(x).toLocaleString('en-GB',{minimumFractionDigits:d,maximumFractionDigits:d});
+const names={forced_outage:'Forced outage',maintenance:'Maintenance',icing:'Icing',curtailment:'Curtailment',high_wind:'High wind stop'};
+const tip=$('tip');function hov(root){root.querySelectorAll('[data-t]').forEach(e=>{e.onmousemove=v=>{tip.textContent=e.dataset.t;tip.style.opacity=1;const w=tip.offsetWidth;tip.style.left=Math.min(v.clientX+12,innerWidth-w-8)+'px';tip.style.top=(v.clientY+14)+'px'};e.onmouseleave=()=>tip.style.opacity=0})}
+const bar=(x,y,w,h)=>{w=Math.max(w,1);const r=Math.min(4,w/2);return `M${x} ${y}h${w-r}q${r} 0 ${r} ${r}v${h-2*r}q0 ${r} ${-r} ${r}h${-(w-r)}z`};
+$('lead').textContent=`A synthetic case study modelled on a Norwegian operator with ${D.turbines} turbines at ${D.sites} sites in Norway, Sweden, Finland and Denmark. ${n(D.raw_rows/1e6,1)} million sensor rows were cleaned and turned into three answers: what is being lost, where, and what will break next.`;
+const L=D.cause.filter(c=>names[c.cause]),tot=L.reduce((s,c)=>s+c.lost_meur,0);
+$('kpis').innerHTML=[[n(D.raw_rows/1e6,1)+' M','sensor rows processed'],[n(D.mw)+' MW',D.turbines+' turbines, '+D.sites+' sites'],[n(D.actual_gwh/1e3,1)+' TWh','produced over three years'],[n(D.availability,1)+'%','time-based availability'],['€'+n(tot,1)+' M','value lost over three years']].map(k=>`<div><b>${k[0]}</b><span>${k[1]}</span></div>`).join('');
+$('yr').innerHTML='<option value="all">All years</option>'+Object.keys(D.by_year).map(y=>`<option>${y}</option>`).join('');
+function c1(){const y=$('yr').value,m=$('ms').value,src=(y=='all'?D.cause:D.by_year[y]).filter(c=>names[c.cause]).sort((a,b)=>b[m]-a[m]);const W=innerWidth<700?420:1080,lx=120,mx=Math.max(...src.map(c=>c[m])),u=m=='lost_meur'?' M EUR':' GWh';
+let s=`<svg viewBox="0 0 ${W} ${src.length*36+4}" role="img" aria-label="Lost production by cause">`;src.forEach((c,i)=>{const w=Math.max(0,c[m]/mx*(W-lx-70)),yy=i*36+6;s+=`<text x="${lx-10}" y="${yy+16}" text-anchor="end">${names[c.cause]}</text><path d="${bar(lx,yy,w,22)}" fill="var(--s1)"/><text class="v" x="${lx+w+8}" y="${yy+16}">${n(c[m],1)}</text><rect x="0" y="${yy-6}" width="${W}" height="36" fill="transparent" data-t="${names[c.cause]}: ${n(c.lost_gwh,1)} GWh, ${n(c.lost_meur,2)} M EUR"/>`});
+$('c1').innerHTML=s+`<line x1="${lx}" x2="${lx}" y1="0" y2="${src.length*36}" stroke="var(--line)"/></svg>`;hov($('c1'));$('c1n').textContent='Values in'+u+'. Losses at negative prices count as a gain, so EUR and GWh rankings can differ.'}
+$('yr').onchange=$('ms').onchange=c1;addEventListener('resize',c1);c1();
+{const S=Object.keys(D.icing),M=D.months,W=1080,lx=62,cw=(W-lx)/M.length,ch=24,mx=Math.max(...S.flatMap(s=>D.icing[s]));let s=`<svg viewBox="0 0 ${W} ${S.length*ch+24}" role="img" aria-label="Icing loss heatmap">`;
+S.forEach((k,r)=>{s+=`<text x="${lx-8}" y="${r*ch+16}" text-anchor="end">${k}</text>`;D.icing[k].forEach((v,i)=>{const p=Math.round(100*Math.sqrt(v/mx));s+=`<rect x="${lx+i*cw}" y="${r*ch}" width="${cw-2}" height="${ch-2}" rx="2" fill="color-mix(in oklab,var(--s1) ${p}%,var(--line) ${100-p}%)" data-t="${k}, ${M[i]}: ${n(v,1)}% lost to ice"/>`})});
+M.forEach((m,i)=>{if(i%3==0)s+=`<text x="${lx+i*cw}" y="${S.length*ch+17}">${new Date(m+'-01').toLocaleString('en',{month:'short'})}${m.endsWith('-01')?' '+m.slice(0,4):''}</text>`});$('c2').innerHTML=s+'</svg>';hov($('c2'));$('c2s').innerHTML=`0%<i style="background:linear-gradient(90deg,var(--line),var(--s1))"></i>${n(mx,0)}% of expected energy (square-root color scale)`}
+{const g=D.gear,e=g.example,W=520,H=270,l=34,r=14,t=26,b=26,v=e.v,mx=Math.max(...v.filter(x=>x!=null),g.threshold+2),mn=Math.min(-1,...v.filter(x=>x!=null)),d0=Date.parse(e.dates[0]),d1=Date.parse(e.failure),X=i=>l+(Date.parse(e.dates[i])-d0)/(d1-d0)*(W-l-r),Y=z=>t+(mx-z)/(mx-mn)*(H-t-b);
+$('g1h').textContent=`${e.turbine} ran hot for weeks before its gearbox failed`;let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Oil temperature residual">`;for(let z=0;z<=mx;z+=Math.max(2,Math.round(mx/5)))s+=`<line x1="${l}" x2="${W-r}" y1="${Y(z)}" y2="${Y(z)}" stroke="var(--line)"/><text x="${l-6}" y="${Y(z)+4}" text-anchor="end">${z}</text>`;
+let p='',pen=0;v.forEach((z,i)=>{if(z==null){pen=0;return}p+=(pen?'L':'M')+X(i).toFixed(1)+' '+Y(z).toFixed(1);pen=1});s+=`<line x1="${l}" x2="${W-r}" y1="${Y(g.threshold)}" y2="${Y(g.threshold)}" stroke="var(--ref)" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${l+4}" y="${Y(g.threshold)-6}">Alert threshold ${n(g.threshold,2)} °C</text><path d="${p}" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round"/>`;
+const ai=e.dates.indexOf(e.alert);if(ai>=0)s+=`<circle cx="${X(ai)}" cy="${Y(v[ai])}" r="5" fill="var(--s2)" stroke="var(--card)" stroke-width="2"/><text class="v" x="${X(ai)-10}" y="${Y(v[ai])-12}" text-anchor="end">Alert ${e.alert}</text>`;
+s+=`<text x="${l}" y="${H-6}">${e.dates[0]}</text><text x="${W-r}" y="${H-6}" text-anchor="end">Failed ${e.failure}</text>`;const cw=(W-l-r)/v.length;v.forEach((z,i)=>{if(z!=null)s+=`<rect x="${X(i)-cw/2}" y="${t}" width="${cw}" height="${H-t-b}" fill="transparent" data-t="${e.dates[i]}: ${n(z,1)} °C above expected"/>`});$('c3').innerHTML=s+'</svg>';hov($('c3'))}
+{const g=D.gear,q=g.detail,W=520,lx=86,mx=Math.max(...q.map(x=>x.lead),1),h=270/q.length>24?22:270/q.length;$('g2h').textContent=`${g.test.caught} of ${g.test.failures} gearbox failures were flagged early, with ${g.test.false_alerts} false alert${g.test.false_alerts==1?'':'s'}`;let s=`<svg viewBox="0 0 ${W} ${q.length*h+4}" role="img" aria-label="Warning days per failure">`;q.forEach((x,i)=>{const w=x.lead/mx*(W-lx-60),y=i*h+3;s+=`<text x="${lx-8}" y="${y+h/2+3}" text-anchor="end">${x.turbine}</text>`+(x.lead?`<path d="${bar(lx,y,w,h-6)}" fill="var(--s1)"/><text class="v" x="${lx+w+6}" y="${y+h/2+3}">${x.lead}</text>`:`<text x="${lx+4}" y="${y+h/2+3}">missed${x.silent?', no temperature signal before failure':''}</text>`)+`<rect x="0" y="${y-3}" width="${W}" height="${h}" fill="transparent" data-t="${x.turbine} failed ${x.failure}: ${x.lead?x.lead+' days of warning':'no alert'}"/>`});$('c4').innerHTML=s+'</svg>';hov($('c4'))}
+{const p=D.perf;$('pn').textContent=`${p.flagged} turbines stayed at least 4% below their own baseline for two or more months. Estimated shortfall while flagged: ${n(p.lost_gwh,1)} GWh, about ${n(p.lost_meur,2)} M EUR.`;
+$('t1').innerHTML='<tr><th>Turbine</th><th>First flagged</th><th>Last flagged</th><th>Months</th><th>Average change</th></tr>'+p.rows.map(r=>`<tr><td>${r.turbine_id}</td><td>${r.first_flag}</td><td>${r.last_flag}</td><td>${r.months}</td><td>${n(r.change_pct,1)}%</td></tr>`).join('');
+$('t2').innerHTML='<tr><th>Site</th><th>Country</th><th>Turbines</th><th>MW</th><th>GWh</th><th>Capacity factor</th><th>Availability</th><th>Icing loss</th><th>Revenue, M EUR</th></tr>'+[...D.site].sort((a,b)=>b.actual_gwh-a.actual_gwh).map(r=>`<tr><td>${r.site_id}</td><td>${r.country}</td><td>${r.turbines}</td><td>${n(r.mw,1)}</td><td>${n(r.actual_gwh)}</td><td>${n(r.capacity_factor_pct,1)}%</td><td>${n(r.availability_pct,1)}%</td><td>${n(r.icing_pct_of_expected,1)}%</td><td>${n(r.revenue_meur,1)}</td></tr>`).join('');
+$('t3').innerHTML='<tr><th>Defect</th><th>Count</th><th>Treatment</th></tr>'+[['Duplicate packets',D.dup,'Removed on turbine and timestamp'],['Missing minutes',D.missing,'Left as gaps and counted'],['Logger error codes',D.invalid,'Set to null'],['Frozen wind sensor, 10-minute slots',D.frozen,'Replaced by site median wind']].map(r=>`<tr><td>${r[0]}</td><td>${n(r[1])}</td><td>${r[2]}</td></tr>`).join('')}
+</script></body></html>
